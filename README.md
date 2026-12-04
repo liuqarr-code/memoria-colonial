@@ -1,16 +1,29 @@
-# Memòria Colonial — código y web
+# Memòria Colonial del Franquisme
 
-Exportación de la versión publicada el 24 de noviembre de 2026.
-Commit de origen: 1577c50290afc5b4b6cca540aec48e97f1f25ccd
+Web bilingüe y mapa documental con chatbot online mediante DeepInfra.
 
-## Instalar
-Publicar el contenido de dist/ con Nginx, Apache o Caddy y HTTPS. No requiere backend, base de datos ni compilación. Las rutas son relativas. mobile.html permite revisar el diseño en un marco de móvil.
+## Arranque en Scatolotto
 
-## Editar
-Los HTML, CSS y JS están en dist/. Los datos están en dist/data-es.json y dist/data-ca.json. content/ conserva el documento de investigación y los scripts de generación. Para regenerar los datos y traducciones: Python 3 y python build.py. Editar content/source-es.json para cambios persistentes en español y content/translate-ca.py para la traducción catalana. El generador de interfaz content/build-ui.py toma los textos españoles de dist/index.html y contiene los catalanes.
+Requiere Node.js 22 o posterior. No requiere paquetes npm ni GPU.
 
-## Dependencias externas
-Leaflet desde unpkg; cartografía OpenStreetMap; WebLLM y modelo Qwen descargados al navegador al activar la IA local. El chatbot online no está configurado. La voz utiliza speechSynthesis y voces locales del dispositivo.
+1. Copiar `.env.example` a `.env` en el servidor.
+2. Introducir la clave en `DEEPINFRA_API_KEY`. Nunca subir `.env` a GitHub.
+3. Ejecutar `node --env-file=.env server/start.mjs`.
+4. Configurar el proxy HTTPS de la web hacia `127.0.0.1:3000`, incluyendo `/api/chat` y desactivando el buffering para esa ruta.
+5. Mantener el proceso mediante systemd o el gestor de servicios existente.
 
-## GitHub
-Este ZIP no incluye credenciales, historial Git ni la configuración de identidad del alojamiento anterior. Descomprimir e importar en el repositorio elegido. Conservar dist/ y content/ para continuar el desarrollo. Revisar los derechos de documentos, referencias y logotipos antes de elegir una licencia pública.
+El mismo proceso sirve la web y el chat, evitando configurar CORS. No exponer el puerto directamente a Internet. Los dos JSON `dist/data-es.json` y `dist/data-ca.json` son la fuente factual del asistente. El modelo por defecto es `Qwen/Qwen3-32B`; se puede cambiar con `DEEPINFRA_MODEL`.
+
+## Publicación Sites
+
+`python scripts/build-server.py` genera un Worker con la web y las fichas incorporadas. Configurar `DEEPINFRA_API_KEY` como secreto de ejecución en Sites y volver a desplegar. La clave no se incluye en el código generado. El directorio `dist/server/` es generado y se reconstruye con este comando; no se versiona. En el entorno de pruebas, `DEEPINFRA_MODEL` está configurado como `Qwen/Qwen3-Next-80B-A3B-Instruct`.
+
+## Límites
+
+800 caracteres por pregunta, cuatro mensajes previos recortados, tres pasajes documentales, hasta 1024 tokens de salida. Límite básico de 12 peticiones/minuto por IP en memoria: se reinicia al reiniciar el proceso y no es un límite global entre réplicas. En producción usar además límites persistentes de presupuesto/peticiones en el alojamiento o proveedor. Tras proxy, el servidor Node agrupa las conexiones por IP del proxy hasta configurar direcciones de cliente de un proxy de confianza.
+
+El chat devuelve mensajes claros si falta la clave, no hay evidencia, se supera el límite o falla el proveedor. No guarda conversaciones en disco ni registra claves o preguntas. El control documental reduce errores, pero requiere revisión de calidad. La interfaz ya no incluye lectura de voz.
+
+## Verificación
+
+`node --test server/chat.test.mjs` prueba el servicio con un proveedor simulado; una prueba real requiere la clave y saldo de DeepInfra.
